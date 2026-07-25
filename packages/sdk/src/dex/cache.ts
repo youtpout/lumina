@@ -29,6 +29,22 @@ const fetchWithRetry =
 		throw new Error("Max retries reached")
 	}
 
+/**
+ * Origin the contract cache is fetched from. Defaults to the Lumina CDN, and can be
+ * pointed at a locally generated cache (see contracts-cdn) with
+ * `NEXT_PUBLIC_LUMINA_CACHE_ORIGIN`, which is how the Rust backend cache is served in
+ * development. The o1js Rust backend writes cache entries the CDN bundle does not
+ * carry yet, so a local origin is needed to benefit from them.
+ */
+const cacheOrigin = () => {
+	const fromEnv =
+		typeof process !== "undefined"
+			? (process.env?.NEXT_PUBLIC_LUMINA_CACHE_ORIGIN ?? process.env?.LUMINA_CACHE_ORIGIN)
+			: undefined
+	const fromGlobal = (globalThis as { LUMINA_CACHE_ORIGIN?: string }).LUMINA_CACHE_ORIGIN
+	return fromEnv || fromGlobal || luminaCdnOrigin
+}
+
 const assetBase = (network: Networks) => {
 	//TODO: On Zeko mainnet, make sure the constants are the same.
 	const n = {
@@ -37,7 +53,7 @@ const assetBase = (network: Networks) => {
 		"zeko:testnet": "mina:devnet",
 		"zeko:mainnet": "mina:mainnet"
 	}[network]
-	return `${luminaCdnOrigin}/contract-cache/${n}/v${contractsVersion}`
+	return `${cacheOrigin()}/contract-cache/${n}/v${contractsVersion}`
 }
 
 /**
@@ -89,7 +105,8 @@ export const fetchZippedContracts = async (network: Networks) => {
 	const data = unzipSync(new Uint8Array(zipBuffer as ArrayBufferLike)) as unknown as Record<string, Uint8Array>
 
 	const cacheList = Object.entries(data).map(([file, data]) => ({
-		file: file.split(".")[0],
+		// Only the added `.txt` extension is stripped: Rust cache keys may contain dots.
+		file: file.replace(/\.txt$/, ""),
 		data: new Uint8Array(data)
 	}))
 
@@ -98,19 +115,18 @@ export const fetchZippedContracts = async (network: Networks) => {
 
 export const readCache = (files: CacheList) => ({
 	read({ persistentId, dataType }: CacheData) {
-		const id = persistentId.replaceAll("_", "")
+		// Entries are keyed by file name. jsoo ids only differ from it by underscores,
+		// but the Rust backend keys entries by a hash that must be matched verbatim.
+		const id = persistentId in files ? persistentId : persistentId.replaceAll("_", "")
 		if (!files[id]) {
 			logger.warn(`${id} not found.`)
 			return undefined
 		}
 
-		if (dataType === "string") {
-			logger.debug(`${id} found.`)
-			const data = files[id].data
-			return data
-		}
-		logger.error(`${id} data type is not a string : not supported.`)
-		return undefined
+		// Both data types are served as raw bytes: o1js decodes `string` entries itself,
+		// and the Rust backend stores its compiled program indexes as `bytes`.
+		logger.debug(`${id} found (${dataType}).`)
+		return files[id].data
 	},
 	write({ persistentId, uniqueId, dataType }: CacheData) {
 		logger.warn("writing to the cache, this should not happen.", {

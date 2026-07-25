@@ -39,3 +39,5 @@ public/cache
 
 .open-next
 .wrangler
+# Locally generated contract cache (see contracts-cdn/scripts/local-cache.ts)
+public/contract-cache

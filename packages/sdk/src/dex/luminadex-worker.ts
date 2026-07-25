@@ -22,6 +22,7 @@ import {
 	Poseidon,
 	PrivateKey,
 	PublicKey,
+	setProofSystemBackend,
 	Signature,
 	UInt8,
 	UInt64
@@ -36,6 +37,11 @@ import { toNanoUnits } from "./utils"
 
 const logger = prefixedLogger("[DEX WORKER]")
 const measure = createMeasure(logger)
+
+// Route proving to the Rust Pickles backend (wasm in the browser, the only transport
+// available there). Must run before the first compile. Verification keys are
+// byte-identical to the OCaml ones, so the deployed contracts stay compatible.
+setProofSystemBackend("rust")
 // Types
 type Contracts = {
 	Pool: typeof Pool

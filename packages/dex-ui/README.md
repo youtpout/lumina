@@ -14,10 +14,20 @@ Licensor: Lumina Labs
 
 ## Launch UI
 
+Proving runs on the local o1js fork with the Rust Pickles backend (wasm in the browser),
+wired through the `o1js` pnpm override at the repo root. The worker calls
+`setProofSystemBackend("rust")`, so the contract cache has to be produced by the same
+backend: generate it once, then start the dev server, which serves it from its own origin
+(`NEXT_PUBLIC_LUMINA_CACHE_ORIGIN` in `.env.development`). Nothing is uploaded to the CDN.
+
 ```
+moon run contracts-cdn:build-cache-local
 cd packages/dex-ui
 pnpm run dev
 ```
+
+`build-cache-local` writes the bundle to `packages/dex-ui/public/contract-cache`
+(gitignored, ~18 MB per network). Regenerate it whenever the contracts change.
 
 ## Test
 

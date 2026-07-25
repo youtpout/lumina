@@ -63,6 +63,15 @@ tasks:
     outputs:
       - cache/
       - tmp/contract-cache/
+  build-cache-local:
+    description: Build the devnet cache with the Rust backend and serve it from dex-ui, no upload.
+    script: |
+      node --experimental-strip-types scripts/compile-contracts.ts mina:devnet &&
+      node --experimental-strip-types scripts/create-cache.ts mina:devnet &&
+      node --experimental-strip-types scripts/local-cache.ts mina:devnet
+    deps: ["^:build"]
+    options:
+      cache: false
   deploy:
     command: wrangler deploy
     deps: ["^:build"]
